@@ -110,7 +110,7 @@ A full audit in Aug 2026 found and fixed the following. If you're bug-hunting an
 
 These were identified but deliberately not built, to keep past changes reviewable and low-risk. They're reasonable candidates for a future feature, not things to "fix" as a side effect of an unrelated change:
 
-- **Not an installable/offline PWA.** No `manifest.json`, no service worker, despite `auth.js`'s comments discussing iOS PWA behavior — those comments describe auth *workarounds* for a home-screen web app, not an actual PWA shell.
-- **No automated tests.** All verification for this project has been manual, in a real browser, against mocked network calls where needed. If you add a build step or test runner, update this README.
+- **Not an installable/offline PWA.** Has `manifest.json` for home-screen metadata, but no service worker or offline shell, despite `auth.js`'s comments discussing iOS PWA behavior — those comments describe auth *workarounds* for a home-screen web app, not an actual PWA shell.
+- **Unit tests in Node.** `tests.js` runs `PeriodModel` and `DataStore` tests with zero dependencies via `node --test tests.js`. UI/auth flows are still verified manually in a real browser.
 - **Calendar accessibility is button-per-cell, not a full ARIA grid.** Day cells have `role="button"`/`tabindex`/keyboard support, but there's no `role="grid"`/roving-tabindex pattern.
 - **Sheets export schema is fixed at 5 columns** (Start Date, End Date, Cycle Length, Period Days, Ovulation Day). Adding richer tracked data (symptoms, flow intensity, notes) means designing a schema migration, not just adding a column.

@@ -32,12 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const gotToken = await Auth.triggerFirstTapSync();
                 if (gotToken && typeof DataStore !== 'undefined') {
                     await DataStore.syncReconcile();
-                    const cycles = PeriodModel.computeCycles();
-                    refreshHomeView(cycles);
-                    refreshCycleInsights(cycles);
-                    const activeFilterPill = document.querySelector('.history-filters .pill.active');
-                    if (activeFilterPill) activeFilterPill.click(); else renderHistoryList('all');
-                    initYearView();
+                    refreshAllViews();
                 }
             } catch (err) {
                 console.warn('[auth] first-tap sync failed', err);
@@ -57,12 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 await DataStore.syncReconcile();
                 // Reconcile may have pulled in periods that only existed in the
                 // cloud (e.g. logged on another device) — refresh everything.
-                const syncedCycles = PeriodModel.computeCycles();
-                refreshHomeView(syncedCycles);
-                refreshCycleInsights(syncedCycles);
-                const activeFilterPill = document.querySelector('.history-filters .pill.active');
-                if (activeFilterPill) activeFilterPill.click(); else renderHistoryList('all');
-                initYearView();
+                refreshAllViews();
                 btnSyncNow.textContent = '✓ Synced to Google Drive!';
             } catch (e) {
                 console.error('[Sync Now] failed:', e);
@@ -115,14 +105,6 @@ function initToggles() {
         });
     });
 
-    // Year View Toggles
-    const yearToggles = document.querySelectorAll('.view-toggle .toggle-btn');
-    yearToggles.forEach(btn => {
-        btn.addEventListener('click', () => {
-            yearToggles.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-        });
-    });
 }
 
 function getWeekStartSetting() {
@@ -201,12 +183,7 @@ function initNavigation() {
             stagedPeriods = null;
         }
         document.getElementById('view-logging').classList.remove('active');
-        let saveCycles = PeriodModel.computeCycles();
-        refreshHomeView(saveCycles);
-        refreshCycleInsights(saveCycles);
-        const activeFilterPill = document.querySelector('.history-filters .pill.active');
-        if (activeFilterPill) activeFilterPill.click(); else renderHistoryList('all');
-        initYearView();
+        refreshAllViews();
 
         // Sync to Google Drive and show toast
         if (typeof DataStore !== 'undefined') {
@@ -214,12 +191,7 @@ function initNavigation() {
                 await DataStore.syncReconcile();
                 // Reconcile may have merged in cloud-only periods (e.g. logged on
                 // another device) — refresh once more to reflect the true merged state.
-                saveCycles = PeriodModel.computeCycles();
-                refreshHomeView(saveCycles);
-                refreshCycleInsights(saveCycles);
-                const filterPill = document.querySelector('.history-filters .pill.active');
-                if (filterPill) filterPill.click(); else renderHistoryList('all');
-                initYearView();
+                refreshAllViews();
                 showToast('✓ Synced to Google Drive!');
             } catch(e) {
                 showToast('Saved locally (sync failed)');
@@ -281,8 +253,8 @@ function initNavigation() {
             detailEditError.style.display = '';
         };
 
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(newStart) || !(newDayCount > 0)) {
-            showError('Please enter a valid date and period length.');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(newStart) || !(newDayCount >= 1 && newDayCount <= 14)) {
+            showError('Please enter a valid date and period length (1–14 days).');
             return;
         }
         PeriodModel.updatePeriod(currentDetailCycle.id, { startDate: newStart, periodDayCount: newDayCount });
@@ -290,22 +262,12 @@ function initNavigation() {
         document.getElementById('view-cycle-details').classList.remove('active');
         currentDetailCycle = null;
 
-        let editedCycles = PeriodModel.computeCycles();
-        refreshHomeView(editedCycles);
-        refreshCycleInsights(editedCycles);
-        const activeFilterPill = document.querySelector('.history-filters .pill.active');
-        if (activeFilterPill) activeFilterPill.click(); else renderHistoryList('all');
-        initYearView();
+        refreshAllViews();
 
         if (typeof DataStore !== 'undefined') {
             try {
                 await DataStore.syncReconcile();
-                editedCycles = PeriodModel.computeCycles();
-                refreshHomeView(editedCycles);
-                refreshCycleInsights(editedCycles);
-                const filterPill = document.querySelector('.history-filters .pill.active');
-                if (filterPill) filterPill.click(); else renderHistoryList('all');
-                initYearView();
+                refreshAllViews();
                 showToast('✓ Synced to Google Drive!');
             } catch (e) {
                 showToast('Saved locally (sync failed)');
@@ -330,8 +292,6 @@ function initNavigation() {
 
     initCalendar();
 }
-
-let logCurrentDate = new Date();
 
 // In-memory working copy of PeriodModel.getPeriods() while the log-calendar
 // sheet is open. Taps mutate this, not localStorage, so Cancel can discard
@@ -916,6 +876,15 @@ function refreshHomeView(cycles = PeriodModel.computeCycles()) {
     }
 }
 
+function refreshAllViews() {
+    const cycles = PeriodModel.computeCycles();
+    refreshHomeView(cycles);
+    refreshCycleInsights(cycles);
+    const activeFilterPill = document.querySelector('.history-filters .pill.active');
+    if (activeFilterPill) activeFilterPill.click(); else renderHistoryList('all');
+    initYearView();
+}
+
 // ── Cycle Insights (phase / forecast / anomalies / insights) ────────────
 // Sibling to refreshHomeView() — takes the SAME precomputed `cycles` array
 // so the two can never show mismatched data, and is wired into the exact
@@ -968,7 +937,10 @@ function updateCyclePhaseStatus(analysis) {
     document.getElementById('daily-status-title').textContent = label;
 
     let desc = `Day ${phase.dayOfCycle} of your cycle`;
-    if (phase.phase === 'luteal' && analysis.forecast && analysis.forecast[0]) {
+    if (phase.isLate) {
+        document.getElementById('daily-status-title').textContent = 'Period may be late';
+        desc += ` · ${phase.daysLate} day${phase.daysLate === 1 ? '' : 's'} late`;
+    } else if (phase.phase === 'luteal' && analysis.forecast && analysis.forecast[0]) {
         const daysUntil = DateUtils.daysBetween(analysis.asOfDate, analysis.forecast[0].predictedStartDate);
         if (daysUntil >= 0) {
             desc += daysUntil === 0 ? ' · period likely today' : ` · period likely in ${daysUntil} day${daysUntil === 1 ? '' : 's'}`;
@@ -1058,6 +1030,10 @@ function updateStatusCardForDate(dateString, cycles) {
         const daysUntil = DateUtils.daysBetween(dateString, nextPeriodStart);
         if (daysUntil >= 0) {
             desc += daysUntil === 0 ? ' · period likely today' : ` · period likely in ${daysUntil} day${daysUntil === 1 ? '' : 's'}`;
+        } else {
+            const daysLate = -daysUntil;
+            titleEl.textContent = 'Period may be late';
+            desc += ` · ${daysLate} day${daysLate === 1 ? '' : 's'} late`;
         }
     }
     descEl.textContent = desc;

@@ -33,9 +33,6 @@ const DataStore = (() => {
   // rather than writing PeriodModel's average-based *estimate* as if it
   // were a fact in the user's permanent record.
   function buildRows() {
-    const cycles = PeriodModel.computeCycles();
-    if (!cycles.length) return null;
-
     const header = [
       'Start Date',
       'End Date',
@@ -44,6 +41,9 @@ const DataStore = (() => {
       'Ovulation Day (day # in cycle)',
       'ID',
     ];
+
+    const cycles = PeriodModel.computeCycles();
+    if (!cycles.length) return [header];
 
     const dataRows = cycles.map(c => [
       c.startDate,
@@ -139,14 +139,15 @@ const DataStore = (() => {
     const rows = buildRows();
     if (!rows) throw new Error('No history data found in local storage');
 
-    // Clear old content then write fresh structured rows
-    await SheetsClient.clearValues(spreadsheetId, 'Data!A1:Z1000');
+    // Write fresh rows first so a failed update never leaves the sheet empty,
+    // then clear any trailing rows from when the sheet had more cycles.
     await SheetsClient.updateValues(
       spreadsheetId,
       `Data!A1:F${rows.length}`,
       rows,
       'RAW'
     );
+    await SheetsClient.clearValues(spreadsheetId, `Data!A${rows.length + 1}:Z1000`);
 
     // Record exactly what we just wrote, keyed by id, as the new merge
     // baseline for the next syncReconcile() — see LS_LAST_SYNCED above.
@@ -224,7 +225,25 @@ const DataStore = (() => {
   // for a previously-missed period, deleting a bad row) stick, an in-app
   // edit/deletion/merge stick, and an in-app addition not yet synced
   // survive — all without any of them clobbering each other.
+  let _syncInFlight = null;
+
   async function syncReconcile() {
+    const prev = _syncInFlight;
+    const run = (async () => {
+      if (prev) {
+        try { await prev; } catch (e) {}
+      }
+      return await doSyncReconcile();
+    })();
+    _syncInFlight = run;
+    try {
+      return await run;
+    } finally {
+      if (_syncInFlight === run) _syncInFlight = null;
+    }
+  }
+
+  async function doSyncReconcile() {
     const cloudPeriods = await loadData();
     if (cloudPeriods === null) {
       throw new Error('Could not read the existing Google Sheet — sync aborted rather than risk overwriting it');

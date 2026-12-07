@@ -48,6 +48,11 @@ const Auth = (() => {
   // but we are still waiting for the first tap to get a Google token.
   let _deferredMode = false;
 
+  // Pending re-auth resolver when an expired token forces interactive sign-in
+  // mid-session (avoids re-running bootstrap() recursively inside sync).
+  let _reauthPromise = null;
+  let _reauthResolve = null;
+
   // Two content modes share one full-screen card: a bare "splash" (logo +
   // loading text, no button) shown while we check for an existing session,
   // and the full interactive sign-in prompt shown only when needed.
@@ -163,6 +168,14 @@ const Auth = (() => {
       // returning user, or shows the consent screen if this is genuinely new —
       // avoids re-showing consent every time once the user has granted access once.
       await requestToken('');
+      if (_reauthResolve) {
+        _deferredMode = false;
+        _reauthResolve();
+        _reauthResolve = null;
+        _reauthPromise = null;
+        overlay.hide();
+        return;
+      }
       overlay.setStatus('Setting up your Period Tracker spreadsheet…');
       await DataStore.bootstrap();
       _deferredMode = false;
@@ -226,14 +239,18 @@ const Auth = (() => {
     }
 
     // Token expired after first use (normal 1-hour refresh cycle).
-    // Silent refresh won't work on iOS PWA, so fall back to the sign-in overlay.
+    // Silent refresh won't work on iOS PWA, so prompt the user to tap Sign In
+    // and wait for a fresh token without re-running DataStore.bootstrap().
     try {
       await requestToken('none'); // works on desktop; expected to fail on iOS PWA
       return accessToken;
     } catch (err) {
-      overlay.showSignIn();
-      overlay.setStatus('Your session expired — please sign in again.');
-      await signIn(); // re-prompts; DataStore.bootstrap() is a no-op if already set up
+      if (!_reauthPromise) {
+        _reauthPromise = new Promise(res => { _reauthResolve = res; });
+        overlay.showSignIn();
+        overlay.setStatus('Your session expired — please sign in again.');
+      }
+      await _reauthPromise;
       return accessToken;
     }
   }

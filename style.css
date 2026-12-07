@@ -331,7 +331,7 @@ body {
    premenstrual reads as one consistent color everywhere on the calendar. */
 .cal-day.premenstrual,
 .cal-day.premenstrual-predicted {
-    color: var(--primary-light);
+    color: var(--primary-color-contrast);
     font-weight: 600;
 }
 .cal-day.premenstrual .cal-day-ring {
@@ -981,31 +981,6 @@ body {
 .cycle-dot.o { background-color: #009688; }
 
 /* Year View */
-.view-toggle {
-    display: flex;
-    background-color: #F0F0F0;
-    border-radius: 20px;
-    padding: 2px;
-    margin: 0 auto;
-}
-
-.toggle-btn {
-    background: none;
-    border: none;
-    padding: 6px 16px;
-    border-radius: 18px;
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: var(--text-muted);
-    cursor: pointer;
-}
-
-.toggle-btn.active {
-    background-color: #FFFFFF;
-    color: var(--text-main);
-    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
-}
-
 .year-title {
     text-align: center;
     font-size: 1.5rem;
@@ -1054,11 +1029,11 @@ body {
     color: white;
 }
 .mini-day.fertile {
-    color: #8FD8D8;
+    color: #00695C;
     border: 1px dashed #8FD8D8;
 }
 .mini-day.ovulation {
-    color: #009688;
+    color: #00695C;
     border: 1px dashed #009688;
 }
 

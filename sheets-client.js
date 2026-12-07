@@ -42,14 +42,6 @@ const SheetsClient = (() => {
     });
   }
 
-  function batchUpdate(spreadsheetId, requests) {
-    return authedFetch(`${SHEETS_BASE}/${spreadsheetId}:batchUpdate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requests }),
-    });
-  }
-
   function getValues(spreadsheetId, range) {
     return authedFetch(`${SHEETS_BASE}/${spreadsheetId}/values/${encodeURIComponent(range)}`);
   }
@@ -61,29 +53,9 @@ const SheetsClient = (() => {
     );
   }
 
-  function appendValues(spreadsheetId, range, values, valueInputOption = 'USER_ENTERED') {
-    return authedFetch(
-      `${SHEETS_BASE}/${spreadsheetId}/values/${encodeURIComponent(range)}:append` +
-        `?valueInputOption=${valueInputOption}&insertDataOption=INSERT_ROWS`,
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values }) }
-    );
-  }
-
   function clearValues(spreadsheetId, range) {
     return authedFetch(`${SHEETS_BASE}/${spreadsheetId}/values/${encodeURIComponent(range)}:clear`, {
       method: 'POST',
-    });
-  }
-
-  function getSpreadsheetMeta(spreadsheetId) {
-    return authedFetch(`${SHEETS_BASE}/${spreadsheetId}?fields=sheets.properties`);
-  }
-
-  function trashFile(fileId) {
-    return authedFetch(`${DRIVE_BASE}/${fileId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trashed: true }),
     });
   }
 
@@ -93,10 +65,6 @@ const SheetsClient = (() => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ appProperties: props }),
     });
-  }
-
-  function getFileMeta(fileId) {
-    return authedFetch(`${DRIVE_BASE}/${fileId}?fields=size,modifiedTime`);
   }
 
   // A single flaky Drive search must never be mistaken for "no file exists" —
@@ -127,7 +95,7 @@ const SheetsClient = (() => {
   }
 
   return {
-    create, batchUpdate, getValues, updateValues, appendValues, clearValues,
-    getSpreadsheetMeta, trashFile, setAppProperties, getFileMeta, findFiles,
+    create, getValues, updateValues, clearValues,
+    setAppProperties, findFiles,
   };
 })();
